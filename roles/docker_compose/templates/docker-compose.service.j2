@@ -15,6 +15,8 @@ ExecStartPre=/usr/bin/docker compose pull
 {% endif %}
 ExecStart=/usr/bin/docker compose up --remove-orphans
 ExecStop=/usr/bin/docker compose stop
+# docker compose exits with 130 when the unit stops it.
+SuccessExitStatus=130
 
 [Install]
 WantedBy=osism.target
