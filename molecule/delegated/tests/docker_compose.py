@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 from .util.util import get_ansible, get_variable
@@ -19,6 +21,43 @@ def test_systemd(host):
 
     service_user = get_variable(host, "docker_compose_service_user")
     assert f"User={service_user}" in f.content_string
+
+
+COMPOSE_TEST_PROJECT = "molecule_compose_test"
+COMPOSE_TEST_UNIT = f"docker-compose@{COMPOSE_TEST_PROJECT}"
+
+
+def _wait_until_running(host, container, timeout=120):
+    for _ in range(timeout):
+        state = host.run(f"docker inspect -f '{{{{.State.Status}}}}' {container}")
+        if state.stdout.strip() == "running":
+            return
+        time.sleep(1)
+    raise AssertionError(f"{container} is not running after {timeout}s")
+
+
+def _systemctl(host, action):
+    # systemctl only says that the unit failed; the reason is in its journal.
+    result = host.run(f"systemctl {action} {COMPOSE_TEST_UNIT}")
+    if result.rc != 0:
+        journal = host.run(
+            f"journalctl -u {COMPOSE_TEST_UNIT} --no-pager -n 50 -o short-precise"
+        )
+        raise AssertionError(
+            f"systemctl {action} {COMPOSE_TEST_UNIT} failed:\n"
+            f"{result.stderr}\n{journal.stdout}"
+        )
+
+
+def test_compose_service_stops_cleanly(host):
+    # docker compose exits with 130 when the unit stops it. That is how the
+    # service ends, not a failure: the unit has to end up inactive, not failed.
+    with host.sudo():
+        _systemctl(host, "start")
+        _wait_until_running(host, COMPOSE_TEST_PROJECT)
+        _systemctl(host, "stop")
+        state = host.run(f"systemctl is-failed {COMPOSE_TEST_UNIT}")
+        assert state.stdout.strip() == "inactive"
 
 
 def test_osism_target(host):

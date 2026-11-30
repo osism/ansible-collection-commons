@@ -80,6 +80,15 @@
     state: started
     enabled: true
 
+# The docker-compose@ unit runs docker compose as this user. On a real host
+# that is the operator user, which is in the docker group.
+- name: Add the compose service user to the docker group (for testing)
+  become: true
+  ansible.builtin.user:
+    name: "{{ docker_compose_service_user }}"
+    groups: docker
+    append: true
+
 - name: Create runtime test directory
   ansible.builtin.file:
     path: /tmp/docker_compose_test
@@ -97,3 +106,28 @@
     owner: "{{ docker_compose_service_user }}"
     group: "{{ docker_compose_service_group }}"
     mode: '0755'
+
+- name: Create compose service test directory
+  become: true
+  ansible.builtin.file:
+    path: /opt/molecule_compose_test
+    state: directory
+    owner: "{{ docker_compose_service_user }}"
+    group: "{{ docker_compose_service_group }}"
+    mode: '0755'
+
+- name: Create compose service test file
+  become: true
+  ansible.builtin.copy:
+    content: |
+      services:
+        molecule_compose_test:
+          container_name: molecule_compose_test
+          image: busybox:1.36.1
+          restart: unless-stopped
+          init: true
+          command: ["/bin/sh", "-c", "echo molecule-compose-started; while true; do sleep 1; done"]
+    dest: /opt/molecule_compose_test/compose.yaml
+    owner: "{{ docker_compose_service_user }}"
+    group: "{{ docker_compose_service_group }}"
+    mode: '0644'
