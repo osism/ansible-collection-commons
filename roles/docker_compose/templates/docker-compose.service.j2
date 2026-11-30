@@ -10,10 +10,18 @@ RemainAfterExit=true
 WorkingDirectory=/opt/%i
 User={{ docker_compose_service_user }}
 Group={{ docker_compose_service_group }}
+RuntimeDirectory=docker-compose-%i
+TimeoutStartSec={{ docker_compose_service_start_timeout }}
 {% if docker_compose_pull | bool %}
 ExecStartPre=/usr/bin/docker compose pull
 {% endif %}
-ExecStart=/usr/bin/docker compose up --remove-orphans
+# The containers are created and started before the unit counts as active, so
+# "systemctl restart" returns only when compose is done. Anything that runs
+# docker compose for the same project afterwards no longer overlaps it.
+ExecStartPre=/bin/sh -c 'date -u +%%Y-%%m-%%dT%%H:%%M:%%S.%%NZ > "$$RUNTIME_DIRECTORY/started"'
+ExecStartPre=/usr/bin/docker compose up --detach --remove-orphans --wait
+# Container output goes to the journal from the start of the unit on.
+ExecStart=/bin/sh -c 'exec /usr/bin/docker compose logs --follow --since "$$(cat "$$RUNTIME_DIRECTORY/started")"'
 ExecStop=/usr/bin/docker compose stop
 # docker compose exits with 130 when the unit stops it.
 SuccessExitStatus=130

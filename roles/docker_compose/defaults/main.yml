@@ -23,3 +23,8 @@ docker_compose_service_group: "{{ operator_group | default('dragon') }}"
 # When true: Adds 'docker compose pull' as ExecStartPre in systemd service
 # When false: Uses existing local images without pulling updates
 docker_compose_pull: true
+
+# Seconds systemd allows a service to start: the pull above, and creating
+# the containers and waiting until they run (or, with a healthcheck, are
+# healthy). The unit fails when the time is up.
+docker_compose_service_start_timeout: 600

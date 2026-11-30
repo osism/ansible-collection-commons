@@ -60,6 +60,40 @@ def test_compose_service_stops_cleanly(host):
         assert state.stdout.strip() == "inactive"
 
 
+def test_compose_service_start_waits_for_the_service(host):
+    # The unit is active only once compose has created the containers and
+    # they are healthy, so whatever runs compose next does not overlap it.
+    with host.sudo():
+        _systemctl(host, "start")
+        health = host.run(
+            f"docker inspect -f '{{{{.State.Health.Status}}}}' {COMPOSE_TEST_PROJECT}"
+        )
+        assert health.stdout.strip() == "healthy"
+        host.run(f"systemctl stop {COMPOSE_TEST_UNIT}")
+
+
+def test_compose_service_restart_does_not_race_compose(host):
+    # The service roles restart the unit after a new image is configured and
+    # then run "docker compose up -d" at once. Before the start waited, the
+    # two recreated the same container concurrently: "Conflict. The container
+    # name ... is already in use".
+    compose_file = f"/opt/{COMPOSE_TEST_PROJECT}/compose.yaml"
+    with host.sudo():
+        _systemctl(host, "start")
+        for image in ("busybox:1.37.0", "busybox:1.36.1"):
+            host.run(f"sed -i 's#image: .*#image: {image}#' {compose_file}")
+            _systemctl(host, "restart")
+            up = host.run(
+                f"docker compose --project-directory /opt/{COMPOSE_TEST_PROJECT} up -d"
+            )
+            assert up.rc == 0, up.stderr
+            assert host.service(COMPOSE_TEST_UNIT).is_running
+        # The container's output from its start on is in the journal.
+        journal = host.run(f"journalctl -u {COMPOSE_TEST_UNIT} --no-pager -o cat")
+        assert "molecule-compose-started" in journal.stdout
+        host.run(f"systemctl stop {COMPOSE_TEST_UNIT}")
+
+
 def test_osism_target(host):
     f = host.file("/etc/systemd/system/osism.target")
     assert f.exists
