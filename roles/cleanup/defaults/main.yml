@@ -30,6 +30,7 @@ cleanup_services: "{{ cleanup_services_default + cleanup_services_extra + cleanu
 cleanup_cloudinit: true
 
 # Whether to remove unattended-upgrades package and configuration
-# When true: Removes unattended-upgrades package
-# When false: Leaves unattended-upgrades untouched
+# When true: Removes unattended-upgrades package and disables the
+#            apt-daily and apt-daily-upgrade timers that run it
+# When false: Leaves unattended-upgrades and the timers untouched
 cleanup_unattended_upgrades: true

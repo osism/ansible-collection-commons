@@ -1,10 +1,20 @@
 ---
+# service_facts only lists service units, so the timers have to be looked up
+# directly. list-unit-files exits 1 when none of the units exist.
+- name: Get dnf-makecache timer units  # noqa command-instead-of-module
+  ansible.builtin.command:
+    cmd: systemctl list-unit-files --no-legend --type timer dnf-makecache.timer
+  register: cleanup_timer_units
+  changed_when: false
+  check_mode: false
+  failed_when: cleanup_timer_units.rc not in [0, 1]
+
 - name: Disable dnf-makecache timers
   become: true
   ansible.builtin.systemd:
-    name: "{{ item }}.timer"
+    name: "{{ item }}"
     state: stopped
     enabled: false
-  when: item + ".timer" in ansible_facts.services
+  when: item in cleanup_timer_units.stdout_lines | map('split') | map('first')
   loop:
-    - dnf-makecache
+    - dnf-makecache.timer

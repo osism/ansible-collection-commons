@@ -13,12 +13,12 @@ def check_ansible_os_family(host):
 def test_cleanup_timer(host):
     check_ansible_os_family(host)
 
-    service_facts = host.ansible("service_facts")["ansible_facts"]["services"]
-
-    for service_name in ["dnf-makecache.timer"]:
-        if service_name + ".timer" not in service_facts:
+    for timer_name in ["dnf-makecache.timer"]:
+        # service_facts only lists service units; ask systemd for the timer.
+        cmd = host.run(f"systemctl list-unit-files --no-legend {timer_name}")
+        if timer_name not in cmd.stdout.split():
             continue
 
-        service = host.service(service_name)
-        assert not service.is_enabled
-        assert not service.is_running
+        timer = host.service(timer_name)
+        assert not timer.is_enabled, f"{timer_name} should not be enabled"
+        assert not timer.is_running, f"{timer_name} should not be running"
