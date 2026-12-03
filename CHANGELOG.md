@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 This file was started on December 16, 2020. Changes prior to this date are not included in the CHANGELOG.
 
+## [v0.20261202.1] - 2026-12-02
+
+### Fixed
+- Docker Compose systemd unit no longer reports as failed after a normal stop (osism/ansible-collection-commons#894)
+- Docker Compose systemd unit now waits for containers to start before becoming active, preventing a restart race that could leave containers in conflict (osism/ansible-collection-commons#894)
+
+### Dependencies
+- molecule 26.11.0 → 26.11.1 (osism/ansible-collection-commons#893)
+
 ## [v0.20261123.0] - 2026-11-23
 
 ### Fixed
